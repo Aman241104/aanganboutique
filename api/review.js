@@ -73,7 +73,7 @@ export default async function handler(req, res) {
     for (const [name, call, key] of providers) {
         try {
             const review = tidy(await call(prompt, key));
-            if (review.length > 40) {
+            if (review.length > 20) {
                 res.status(200).json({ review, provider: name });
                 return;
             }

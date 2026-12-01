@@ -1,3 +1,4 @@
+import { gaEvent } from './ga';
 // Meta Pixel (browser) + Conversions API (server) tracking, fired together
 // for every conversion event so Meta de-dupes them into one signal instead
 // of losing the browser-side one to ad blockers / iOS tracking prevention.
@@ -56,7 +57,12 @@ function makeEventId() {
 // Fires a named event (standard Meta events: 'Lead', 'Contact', 'Subscribe',
 // 'ViewContent', or any custom name) through both the Pixel and the
 // Conversions API, sharing one event_id between them for de-duplication.
+const GA_EVENTS = { Lead: 'generate_lead', Subscribe: 'sign_up' };
+
 export function trackEvent(eventName, customData = {}) {
+    // Mirror form submissions to GA4. Link clicks (WhatsApp/phone/Maps) are
+    // counted by the listener in ./ga.js, so 'Contact' is not mirrored here.
+    if (GA_EVENTS[eventName]) gaEvent(GA_EVENTS[eventName], { form_name: customData.content_name, ...customData });
     if (!PIXEL_ID || typeof window === 'undefined') return;
 
     const eventId = makeEventId();

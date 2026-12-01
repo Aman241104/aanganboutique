@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Play, Maximize2, X, MessageCircle, ArrowRight, ArrowLeft, ArrowUpRight } from 'lucide-react';
 import { whatsappUrl } from '../lib/whatsapp';
 import { trackEvent } from '../lib/metaPixel';
+import { gaEvent } from '../lib/ga';
 
 const categories = [
     {
@@ -98,12 +99,14 @@ const Collections = () => {
         const imageUrl = `${window.location.origin}${piece.src}`;
         const message = `Hi! I'm interested in this piece from Aangan Boutique's collection:\n\n*${piece.title}*\n${imageUrl}\n\nCould you share more details about it?`;
         window.open(whatsappUrl(message), '_blank');
+        gaEvent('whatsapp_click', { link_location: 'collection_inquiry', item_name: piece.title });
         trackEvent('Lead', { content_name: 'Collection Piece Inquiry', content_category: piece.title });
     };
 
     const openLightbox = (index) => {
         setCurrentIndex(index);
         setSelectedAsset(assets[index]);
+        gaEvent('view_item', { item_name: assets[index]?.title, items: [{ item_name: assets[index]?.title }] });
     };
 
     const nextAsset = () => {

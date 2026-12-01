@@ -9,6 +9,7 @@ import Review from './pages/Review';
 import { motion, useScroll, useSpring } from 'framer-motion';
 import { whatsappUrl } from './lib/whatsapp';
 import { initPixel, trackPageView, trackEvent } from './lib/metaPixel';
+import { initLinkTracking } from './lib/ga';
 
 // Resets scroll position on route change. If the URL carries an in-page
 // hash (e.g. a direct link to /#book-appointment), scrolls to that section
@@ -55,6 +56,7 @@ function App() {
 
   useEffect(() => {
     initPixel();
+    initLinkTracking();
   }, []);
 
   return (

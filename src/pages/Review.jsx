@@ -44,7 +44,7 @@ const QrTree = () => {
     const toggle = () => frame.current?.contentWindow?.postMessage('qrTree:toggle', window.location.origin);
 
     return (
-        <div className="-mt-4 mb-4 flex flex-col items-center">
+        <div className="mt-8 flex flex-col items-center">
             <div className="relative w-64 h-64">
                 {!ready && (
                     <video
@@ -189,7 +189,6 @@ const Review = () => {
 
                 {step === 'choose' && (
                     <section className="text-center">
-                        <QrTree />
                         <h1 className="font-serif text-4xl text-maroon-900 leading-tight">
                             Share Your <span className="italic text-gold-600">Experience</span>
                         </h1>
@@ -222,6 +221,8 @@ const Review = () => {
                                 </span>
                             </a>
                         </div>
+
+                        <QrTree />
                     </section>
                 )}
 
