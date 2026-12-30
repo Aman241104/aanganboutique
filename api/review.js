@@ -9,7 +9,7 @@ import { buildPrompt, cleanAnswers, followsRules } from './_reviewPrompt.js';
 
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
-const TIMEOUT_MS = 12000;
+const TIMEOUT_MS = 5000; // replies normally take 1-2s; a hung call should reach the backup quickly
 
 async function post(url, headers, body) {
     const res = await fetch(url, {
