@@ -111,7 +111,6 @@ const Review = () => {
 
     const [step, setStep] = useState('choose'); // choose | questions | loading | draft
     const [answers, setAnswers] = useState(emptyAnswers);
-    const [note, setNote] = useState('');
     const [draft, setDraft] = useState('');
     const [error, setError] = useState('');
     const [copied, setCopied] = useState(false);
@@ -128,18 +127,17 @@ const Review = () => {
     const setQ = (qid, patch) => setAnswers((a) => ({ ...a, [qid]: { ...a[qid], ...patch } }));
 
     const hasAnswer =
-        note.trim() ||
-        QUESTIONS.some((q) => answers[q.id].selected.length || (answers[q.id].otherOn && answers[q.id].other.trim()));
+        QUESTIONS.some((q) => q.id !== 'language' && (answers[q.id].selected.length || (answers[q.id].otherOn && answers[q.id].other.trim())));
 
     const generate = async () => {
         setError('');
         setStep('loading');
-        const body = { note };
+        const body = { previous: draft };
         for (const q of QUESTIONS) {
             const a = answers[q.id];
             body[q.id] = { selected: a.selected, other: a.otherOn ? a.other : '' };
         }
-        try {
+        const ask = async () => {
             const res = await fetch('/api/review', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -147,14 +145,19 @@ const Review = () => {
             });
             const data = await res.json().catch(() => ({}));
             if (!res.ok || !data.review) throw new Error(data.error);
+            return data;
+        };
+        try {
+            // Busy? Wait a moment and retry once before offering the manual route.
+            const data = await ask().catch(async () => {
+                await new Promise((r) => setTimeout(r, 2500));
+                return ask();
+            });
             setDraft(data.review);
             setCopied(false);
             setStep('draft');
-        } catch (e) {
-            setError(
-                (e.message || 'Something went wrong.') +
-                    ' Please try again, or write your own review on Google.'
-            );
+        } catch {
+            setError('Our writing assistant is busy right now. You can write your own review on Google instead.');
             setStep('questions');
         }
     };
@@ -251,9 +254,11 @@ const Review = () => {
                                                 {opt}
                                             </Chip>
                                         ))}
-                                        <Chip active={answers[q.id].otherOn} onClick={() => setQ(q.id, { otherOn: !answers[q.id].otherOn })}>
-                                            Other
-                                        </Chip>
+                                        {!q.noOther && (
+                                            <Chip active={answers[q.id].otherOn} onClick={() => setQ(q.id, { otherOn: !answers[q.id].otherOn })}>
+                                                Other
+                                            </Chip>
+                                        )}
                                     </div>
                                     {answers[q.id].otherOn && (
                                         <input
@@ -268,31 +273,11 @@ const Review = () => {
                                     )}
                                 </fieldset>
                             ))}
-
-                            <div>
-                                <label htmlFor="review-note" className="font-serif text-lg text-maroon-900 block mb-1">
-                                    <span className="text-gold-600 mr-2">4.</span>
-                                    Anything else about your visit?
-                                </label>
-                                <p className="text-xs text-gray-400 mb-3">Optional</p>
-                                <textarea
-                                    id="review-note"
-                                    rows={3}
-                                    maxLength={500}
-                                    value={note}
-                                    onChange={(e) => setNote(e.target.value)}
-                                    placeholder="Type anything you'd like to add"
-                                    className="w-full rounded-xl border border-maroon-900/15 bg-white px-4 py-3 text-base focus:outline-none focus:border-gold-500 resize-none"
-                                />
-                            </div>
                         </div>
 
                         {error && (
                             <p role="alert" className="mt-6 text-sm text-maroon-600">
-                                {error}{' '}
-                                <a href={GOOGLE_REVIEW_URL} target="_blank" rel="noopener noreferrer" className="underline">
-                                    Open Google reviews
-                                </a>
+                                {error}
                             </p>
                         )}
 
@@ -312,7 +297,17 @@ const Review = () => {
                                 </>
                             )}
                         </button>
-                        {!hasAnswer && <p className="mt-3 text-center text-xs text-gray-400">Choose at least one option to continue.</p>}
+                        {!hasAnswer && <p className="mt-3 text-center text-xs text-gray-400">Choose at least one option from questions 1 to 3 to continue.</p>}
+                        <a
+                            href={GOOGLE_REVIEW_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`mt-4 w-full rounded-full border py-4 text-sm flex items-center justify-center gap-2 transition-colors ${
+                                error ? 'border-maroon-900 text-maroon-900 font-semibold' : 'border-maroon-900/15 text-gray-600 hover:border-gold-500'
+                            }`}
+                        >
+                            <PenLine size={15} /> I'll write my own review
+                        </a>
                     </section>
                 )}
 

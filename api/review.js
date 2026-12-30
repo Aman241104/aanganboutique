@@ -5,7 +5,7 @@
 // Nothing is posted anywhere: the customer edits the draft and submits it on
 // Google themselves.
 
-import { buildPrompt, cleanAnswers } from './_reviewPrompt.js';
+import { buildPrompt, cleanAnswers, followsRules } from './_reviewPrompt.js';
 
 const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 const GROQ_MODEL = 'openai/gpt-oss-120b';
@@ -43,6 +43,7 @@ async function groq(prompt, key) {
             messages: [{ role: 'user', content: prompt }],
             temperature: 0.9,
             max_tokens: 1200,
+            reasoning_effort: 'low', // free tier is 8,000 tokens a minute; thinking used most of it
         },
     );
     return data.choices?.[0]?.message?.content ?? '';
@@ -63,24 +64,34 @@ export default async function handler(req, res) {
         res.status(400).json({ error: 'Please choose at least one option.' });
         return;
     }
-    const prompt = buildPrompt(answers);
 
     const providers = [
         ['gemini', gemini, process.env.GEMINI_API_KEY],
         ['groq', groq, process.env.GROQ_API_KEY],
     ].filter(([, , key]) => key);
 
+    // One retry per provider if a draft breaks the client's rules; if every try
+    // does, the customer still gets the last draft (they edit it anyway).
+    let spare = null;
     for (const [name, call, key] of providers) {
         try {
-            const review = tidy(await call(prompt, key));
-            if (review.length > 20) {
-                res.status(200).json({ review, provider: name });
-                return;
+            for (let attempt = 0; attempt < 2; attempt++) {
+                const review = tidy(await call(buildPrompt(answers), key));
+                if (review.length <= 20) continue;
+                spare = { review, provider: name };
+                if (followsRules(review, answers)) {
+                    res.status(200).json(spare);
+                    return;
+                }
             }
-            console.error(`[review] ${name} returned an empty/short draft`);
+            console.error(`[review] ${name} gave no draft within the rules`);
         } catch (err) {
             console.error(`[review] ${name} failed:`, err.message);
         }
+    }
+    if (spare) {
+        res.status(200).json(spare);
+        return;
     }
 
     res.status(503).json({ error: 'Our writing assistant is busy right now.' });
